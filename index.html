@@ -1,0 +1,266 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Blue Heart</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background: #02020a;
+    overflow: hidden;
+    font-family: Arial, sans-serif;
+}
+
+canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.message {
+    position: absolute;
+    top: 72%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    color: #fff;
+    text-align: center;
+    width: 90%;
+    display: none;
+    z-index: 5;
+    animation: appear 1s ease;
+}
+
+.message h2 {
+    color: #55cfff;
+    text-shadow: 0 0 15px #008cff;
+    margin-bottom: 15px;
+}
+
+.message p {
+    margin-bottom: 15px;
+    font-size: 17px;
+}
+
+.message input {
+    width: 80%;
+    max-width: 300px;
+    padding: 12px;
+    border: 1px solid #168cff;
+    border-radius: 20px;
+    background: #07152a;
+    color: white;
+    outline: none;
+}
+
+.message button {
+    padding: 12px 22px;
+    margin-top: 12px;
+    border: none;
+    border-radius: 20px;
+    background: #008cff;
+    color: white;
+    cursor: pointer;
+}
+
+@keyframes appear {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="heartCanvas"></canvas>
+
+<div class="message" id="message">
+    <h2>Hello! 💙</h2>
+    <p>What do you want?</p>
+
+    <input id="userInput" type="text"
+    placeholder="Write something...">
+
+    <br>
+
+    <button onclick="sendMessage()">Send 💙</button>
+
+    <p id="reply"></p>
+</div>
+
+<script>
+const canvas = document.getElementById("heartCanvas");
+const ctx = canvas.getContext("2d");
+
+let width, height;
+let particles = [];
+let clicked = false;
+
+function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    width = canvas.width;
+    height = canvas.height;
+    createHeart();
+}
+
+window.addEventListener("resize", resize);
+
+function heartPoint(t) {
+    return {
+        x: 16 * Math.pow(Math.sin(t), 3),
+        y: -(13 * Math.cos(t)
+        - 5 * Math.cos(2*t)
+        - 2 * Math.cos(3*t)
+        - Math.cos(4*t))
+    };
+}
+
+class Particle {
+    constructor() {
+        let t = Math.random() * Math.PI * 2;
+        let p = heartPoint(t);
+        let scale = Math.min(width, height) / 42;
+
+        this.x = width / 2 + p.x * scale;
+        this.y = height / 2 - 35 + p.y * scale;
+
+        this.x += (Math.random() - 0.5) * 18;
+        this.y += (Math.random() - 0.5) * 18;
+
+        this.size = Math.random() * 1.8 + 0.4;
+        this.alpha = Math.random() * 0.8 + 0.2;
+        this.phase = Math.random() * 6;
+
+        this.color = [
+            "#ffffff",
+            "#3b82f6",
+            "#60a5fa",
+            "#2563eb",
+            "#93c5fd"
+        ][Math.floor(Math.random() * 5)];
+    }
+
+    draw(time) {
+        let glow = Math.sin(time * 0.002 + this.phase);
+
+        ctx.beginPath();
+        ctx.arc(
+            this.x + Math.sin(time * 0.001 + this.phase) * 2,
+            this.y + Math.cos(time * 0.001 + this.phase) * 2,
+            this.size, 0, Math.PI * 2
+        );
+
+        ctx.fillStyle = this.color;
+        ctx.globalAlpha = this.alpha * (0.65 + glow * 0.35);
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = "#168cff";
+        ctx.fill();
+
+        ctx.globalAlpha = 1;
+        ctx.shadowBlur = 0;
+    }
+}
+
+function createHeart() {
+    particles = [];
+    for (let i = 0; i < 900; i++) {
+        particles.push(new Particle());
+    }
+}
+
+function drawPlatform(time) {
+    let x = width / 2;
+    let y = height / 2 + height * 0.27;
+
+    ctx.save();
+
+    let glow = ctx.createRadialGradient(x,y,5,x,y,130);
+    glow.addColorStop(0,"rgba(0,220,255,0.8)");
+    glow.addColorStop(1,"rgba(0,50,255,0)");
+
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.ellipse(x,y,125,45,0,0,Math.PI*2);
+    ctx.fill();
+
+    ctx.restore();
+}
+
+function animate(time) {
+    ctx.clearRect(0,0,width,height);
+    ctx.fillStyle = "#02020a";
+    ctx.fillRect(0,0,width,height);
+
+    ctx.save();
+
+    if (!clicked) {
+        ctx.translate(0,Math.sin(time*0.001)*8);
+    }
+
+    particles.forEach(p => p.draw(time));
+
+    ctx.restore();
+
+    drawPlatform(time);
+
+    requestAnimationFrame(animate);
+}
+
+// Detect heart click
+canvas.addEventListener("click", function(e) {
+
+    let scale = Math.min(width,height)/42;
+    let dx = (e.clientX - width/2)/scale;
+    let dy = -(e.clientY - height/2 + 35)/scale;
+
+    let t = Math.atan2(dy,dx);
+
+    // Check if click is inside the heart shape
+    let inside = false;
+
+    for(let i=0; i<1000; i++) {
+        let angle = i * Math.PI * 2 / 1000;
+        let p = heartPoint(angle);
+
+        let cross = (p.y > dy) !== (heartPoint((i+1)*Math.PI*2/1000).y > dy);
+
+        if(cross) {
+            let next = heartPoint((i+1)*Math.PI*2/1000);
+            let intersect = p.x + (next.x-p.x)*(dy-p.y)/(next.y-p.y);
+            if(dx < intersect) inside = !inside;
+        }
+    }
+
+    if(inside) {
+        clicked = true;
+        document.getElementById("message").style.display = "block";
+    }
+});
+
+function sendMessage() {
+    let value = document.getElementById("userInput").value;
+
+    if(value.trim() === "") {
+        document.getElementById("reply").innerText =
+        "Please write something first 💙";
+    } else {
+        document.getElementById("reply").innerText =
+        "Your message: " + value + " 💙";
+    }
+}
+
+resize();
+requestAnimationFrame(animate);
+</script>
+
+</body>
+</html>
